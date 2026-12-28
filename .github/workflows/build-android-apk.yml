@@ -47,17 +47,18 @@ jobs:
       - name: Create new GitHub release and upload APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: cosmostrap-android-v2.2.3
-          name: CosmoStrap v2.2.3 - Android
+          tag_name: cosmostrap-android-v2.2.4
+          name: CosmoStrap v2.2.4 - Android
           target_commitish: main
           body: |
             ## CosmoStrap Android
 
             - Android APK build of CosmoStrap.
             - Opens the CosmoStrap mobile web app in an Android app window.
+            - Includes a button to launch the installed Roblox Android app.
             - Requires an internet connection.
 
-            **Note:** This is a WebView companion app. It does not apply desktop Roblox FastFlags or modify Roblox mobile files.
+            **Note:** This is a WebView companion app. It can launch the installed Roblox Android app, but Android Roblox does not expose a supported interface for applying desktop FastFlags or modifying private Roblox mobile files. It does not request root access.
           files: CosmoStrap-Android.apk
           fail_on_unmatched_files: true
         env:
