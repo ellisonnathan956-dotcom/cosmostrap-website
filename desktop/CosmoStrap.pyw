@@ -652,6 +652,7 @@ class CosmoStrap(tk.Tk):
                 shutil.copy2(target,BACKUPS_DIR/f"ClientAppSettings-{stamp}.json")
             target.parent.mkdir(parents=True,exist_ok=True)
             save_json(target,self.flags)
+            self.log_activity("Apply FastFlags",str(len(self.flags))+" flags")
             self.status.set(f"Applied {len(self.flags)} flags. Backup saved if a previous file existed.")
             messagebox.showinfo("Applied","Profile written to Roblox ClientSettings. Roblox decides which flags it accepts.")
         except Exception as e: messagebox.showerror("Apply failed",str(e))
@@ -721,6 +722,7 @@ class CosmoStrap(tk.Tk):
         if not enabled and path in active:active.remove(path)
         save_json(CONFIG_FILE,self.config_data)
         self.refresh_mods()
+        self.log_activity("Mod library",("Enabled" if enabled else "Disabled")+" "+Path(path).name)
         self.status.set("Saved CosmoStrap library state; this does not install files into Roblox.")
 
     def preview_mod_image(self):
@@ -744,7 +746,7 @@ class CosmoStrap(tk.Tk):
             if dest.exists(): dest=MODS_DIR/f"{p.stem}_{datetime.now().strftime('%H%M%S')}{p.suffix}"
             try: shutil.copy2(p,dest)
             except Exception as e: messagebox.showerror("Import failed",f"{p.name}: {e}")
-        self.refresh_mods(); self.status.set("Files imported to the local mod library.")
+        self.refresh_mods(); self.log_activity("Import mods",str(len(paths))+" file(s)"); self.status.set("Files imported to the local mod library.")
 
     def import_mod_zip(self):
         raw=filedialog.askopenfilename(filetypes=[("ZIP archives","*.zip")])
@@ -805,6 +807,7 @@ class CosmoStrap(tk.Tk):
                 for name,folder in [("Profiles",PROFILES_DIR),("ModLibrary",MODS_DIR)]:
                     for item in folder.rglob("*"):
                         if item.is_file():archive.write(item,str(Path(name)/item.relative_to(folder)))
+            self.log_activity("Backup created",target)
             messagebox.showinfo("Backup created","Saved to: "+target)
         except Exception as exc:messagebox.showerror("Backup failed",str(exc))
 
@@ -896,6 +899,7 @@ class CosmoStrap(tk.Tk):
                 subprocess.Popen([str(exe),*args.split()])
             else:
                 os.startfile("roblox-player:")
+            self.log_activity("Launch Roblox","Launch requested")
             self.status.set("Roblox launch requested.")
         except Exception as e:
             messagebox.showerror("Launch failed",f"Could not start Roblox: {e}")
@@ -999,6 +1003,8 @@ class CosmoStrap(tk.Tk):
         self.label(row,"Clean backups older than (days)",9,self.theme["muted"],bg=self.theme["panel"]).pack(side="left")
         self.clean_var=tk.StringVar(value=str(self.config_data.get("cleaner_days",30)))
         tk.Entry(row,textvariable=self.clean_var,width=8,bg=self.theme["panel2"],fg=self.theme["fg"],insertbackground=self.theme["fg"],relief="flat").pack(side="left",padx=10,ipady=5)
+        self.startup_var=tk.BooleanVar(value=bool(self.config_data.get("launch_on_startup",False)))
+        tk.Checkbutton(p,text="Start CosmoStrap when I sign in to Windows",variable=self.startup_var,command=self.save_settings,bg=self.theme["panel"],fg=self.theme["fg"],selectcolor=self.theme["panel2"],activebackground=self.theme["panel"],activeforeground=self.theme["fg"]).pack(anchor="w",padx=16,pady=5)
         self.button(p,"Save Settings",self.save_settings,True).pack(anchor="e",padx=18,pady=(3,15))
         p2=self.panel(self.content); p2.pack(fill="x",pady=10)
         self.label(p2,"DATA LOCATION",10,self.theme["muted"],True).pack(anchor="w",padx=18,pady=(13,4))
@@ -1009,6 +1015,18 @@ class CosmoStrap(tk.Tk):
         self.config_data["confirm_flags"]=bool(self.confirm_var.get())
         try:self.config_data["cleaner_days"]=max(1,min(3650,int(self.clean_var.get())))
         except ValueError:self.config_data["cleaner_days"]=30
+        self.config_data["launch_on_startup"]=bool(self.startup_var.get())
+        try:
+            import winreg
+            key=winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\\Microsoft\\Windows\\CurrentVersion\\Run",0,winreg.KEY_SET_VALUE)
+            if self.config_data["launch_on_startup"]:
+                winreg.SetValueEx(key,"CosmoStrap",0,winreg.REG_SZ,chr(34)+str(Path(sys.executable).resolve())+chr(34))
+            else:
+                try: winreg.DeleteValue(key,"CosmoStrap")
+                except FileNotFoundError: pass
+            winreg.CloseKey(key)
+        except Exception as exc:
+            messagebox.showwarning("Startup option","Could not update Windows startup: "+str(exc))
         save_json(CONFIG_FILE,self.config_data); self.status.set("Settings saved.")
 
 
