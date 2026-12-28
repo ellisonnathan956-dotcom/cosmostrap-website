@@ -490,6 +490,32 @@ class CosmoStrap(tk.Tk):
                 self.refresh_mods()
             except Exception as e: messagebox.showerror("Remove failed",str(e))
 
+    def page_global_settings(self):
+        self.hero('Global Settings', 'Set a custom FPS preference and graphics quality.')
+        p=self.panel(self.content); p.pack(fill='x',pady=5)
+        self.label(p,'FPS LIMIT',11,self.theme['fg'],True).pack(anchor='w',padx=18,pady=(15,5))
+        self.fps_var=tk.StringVar(value=str(self.config_data.get('fps_limit','240')))
+        tk.Entry(p,textvariable=self.fps_var,width=20,bg=self.theme['panel2'],fg=self.theme['fg'],insertbackground=self.theme['fg'],relief='flat').pack(anchor='w',padx=18,ipady=8,pady=5)
+        self.label(p,'Leave blank for unlimited FPS.',9,self.theme['muted']).pack(anchor='w',padx=18,pady=(0,14))
+        self.label(p,'GAME QUALITY',11,self.theme['fg'],True).pack(anchor='w',padx=18,pady=(4,5))
+        self.quality_var=tk.StringVar(value=self.config_data.get('game_quality','Automatic'))
+        ttk.Combobox(p,textvariable=self.quality_var,values=['Automatic','Low','Medium','High'],state='readonly',width=18).pack(anchor='w',padx=18,pady=(0,14))
+        self.button(p,'Save Global Settings',self.save_global_settings,True).pack(anchor='w',padx=18,pady=(0,16))
+
+    def save_global_settings(self):
+        raw=self.fps_var.get().strip()
+        if raw:
+            try:
+                n=int(raw)
+                if n<1 or n>10000: raise ValueError
+            except ValueError:
+                messagebox.showerror('Invalid FPS','Enter a whole number from 1 to 10000, or leave blank for unlimited.')
+                return
+        self.config_data['fps_limit']=raw
+        self.config_data['game_quality']=self.quality_var.get()
+        save_json(CONFIG_FILE,self.config_data)
+        self.status.set('Global settings saved.')
+
     def page_launch(self):
         self.hero("Launch Center", "Choose your Roblox client and configure simple launch behavior.")
         p=self.panel(self.content); p.pack(fill="x",pady=5)
