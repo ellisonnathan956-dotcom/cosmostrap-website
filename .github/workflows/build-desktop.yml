@@ -45,14 +45,16 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: cosmostrap-desktop-${{ github.run_number }}
-          name: CosmoStrap Desktop 2.2.7 (Build ${{ github.run_number }})
+          name: CosmoStrap Desktop 2.2.8 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
-            CosmoStrap Desktop 2.2.7
+            CosmoStrap Desktop 2.2.8
             - Automatic startup update checks with installer download and restart.
             - Mods tab mouse cursor preference dropdown: Cartoony White, Angular, Regular.
-            - Mod Manager: import files, preview image files, and enable/disable library entries.
-            - Quick Join favorites and available server player-count/region information; Backup Center ZIP export and restore for settings, profiles, and mod library.
+            - New Update History page with published desktop releases and notes.
+            - Performance dashboard reports Roblox process memory and a basic network latency sample (Roblox does not expose live FPS to launchers).
+            - Mod Browser for searching and opening the local mod library; custom accent colors; Activity Log; one-click reset with a pre-reset backup.
+            - Existing Quick Join favorites, FastFlag profiles/search/import/export, theme presets, and Backup Center remain available.
           generate_release_notes: true
           make_latest: true
           files: desktop/installer/CosmoStrap-Setup.exe
