@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.7"
+APP_VERSION = "2.2.8"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
@@ -124,7 +124,7 @@ class CosmoStrap(tk.Tk):
         tk.Label(self.sidebar, text="YOUR ROBLOX. YOUR ORBIT.", bg=self.theme["panel"], fg=self.theme["muted"],
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0,22))
         self.nav = {}
-        for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Backups","◫"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
+        for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Mod Browser","▤"),("Backups","◫"),("Performance","▥"),("Activity Log","≡"),("Update History","↻"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
         # Backup Center is part of the desktop navigation.
             b = tk.Button(self.sidebar, text=f"  {glyph}   {name}", anchor="w", command=lambda n=name:self.show_page(n),
                           bg=self.theme["panel"], fg=self.theme["muted"], activebackground=self.theme["panel2"],
@@ -148,7 +148,7 @@ class CosmoStrap(tk.Tk):
         self.content.pack(fill="both", expand=True, padx=28, pady=12)
         self.statusbar = tk.Label(self.main, textvariable=self.status, anchor="w", bg=self.theme["panel"], fg=self.theme["muted"], padx=15, pady=8, font=("Segoe UI",8))
         self.statusbar.pack(fill="x", side="bottom")
-        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Quick Join","Roblox Profile","FastFlags","Mods","Backups","Global Settings","Launch","Appearance","Tools","Settings","About"]}
+        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Quick Join","Roblox Profile","FastFlags","Mods","Mod Browser","Backups","Performance","Activity Log","Update History","Global Settings","Launch","Appearance","Tools","Settings","About"]}
         self.refresh_install_status()
 
     def show_page(self, name):
@@ -947,6 +947,7 @@ class CosmoStrap(tk.Tk):
         self.button(p2,"Open Backups",lambda:self.open_path(BACKUPS_DIR)).pack(anchor="w",padx=16,pady=5)
         self.button(p2,"Clean old CosmoStrap backups",self.clean_backups).pack(anchor="w",padx=16,pady=5)
         self.button(p2,"Open App Data",lambda:self.open_path(APP_DIR)).pack(anchor="w",padx=16,pady=5)
+        self.button(p2,"Reset CosmoStrap to Defaults",self.reset_cosmostrap).pack(anchor="w",padx=16,pady=5)
         self.button(p2,"Open Roblox Logs",self.open_roblox_logs).pack(anchor="w",padx=16,pady=5)
 
     def save_diagnostics(self):
@@ -997,6 +998,125 @@ class CosmoStrap(tk.Tk):
         try:self.config_data["cleaner_days"]=max(1,min(3650,int(self.clean_var.get())))
         except ValueError:self.config_data["cleaner_days"]=30
         save_json(CONFIG_FILE,self.config_data); self.status.set("Settings saved.")
+
+
+    def log_activity(self, action, details=""):
+        try:
+            with (LOGS_DIR/"activity.log").open("a",encoding="utf-8") as stream:
+                stream.write("{} | {} | {}\n".format(datetime.now().isoformat(timespec="seconds"), action, str(details)[:200]))
+        except OSError:
+            pass
+
+    def page_update_history(self):
+        self.hero("Update History", "Published desktop releases and their notes.")
+        p=self.panel(self.content); p.pack(fill="both",expand=True)
+        box=tk.Text(p,height=24,bg=self.theme["panel2"],fg=self.theme["fg"],relief="flat",wrap="word")
+        box.pack(fill="both",expand=True,padx=12,pady=12)
+        box.insert("end","Loading GitHub release history…"); box.configure(state="disabled")
+        def worker():
+            try:
+                req=urllib.request.Request("https://api.github.com/repos/ellisonnathan956-dotcom/cosmostrap-website/releases?per_page=15",headers={"User-Agent":"CosmoStrap"})
+                with urllib.request.urlopen(req,timeout=15) as response: data=json.loads(response.read().decode("utf-8"))
+                rows=[]
+                for item in data:
+                    if "desktop" in item.get("tag_name","").lower():
+                        rows.append("{}\n{}\n{}\n{}\n\n".format(item.get("name") or item.get("tag_name",""),item.get("published_at") or "",item.get("body") or "No release notes.",item.get("html_url") or ""))
+                result="".join(rows) or "No desktop releases found."
+            except Exception as exc: result="Could not load release history: "+str(exc)
+            def finish():
+                if box.winfo_exists():
+                    box.configure(state="normal"); box.delete("1.0","end"); box.insert("end",result); box.configure(state="disabled")
+            self.after(0,finish)
+        threading.Thread(target=worker,daemon=True).start()
+
+    def page_performance(self):
+        self.hero("Performance Dashboard", "Check Roblox process memory and basic network latency.")
+        p=self.panel(self.content); p.pack(fill="x")
+        self.perf_label=self.label(p,"Checking…",12,self.theme["fg"],bg=self.theme["panel"],justify="left")
+        self.perf_label.pack(anchor="w",padx=18,pady=16)
+        self.button(p,"Refresh",self.refresh_performance,True).pack(anchor="w",padx=18,pady=(0,14))
+        self.label(self.content,"Roblox does not expose supported live FPS data to an external launcher. This ping is a basic sample to www.roblox.com, not in-game server ping.",9,self.theme["muted"],bg=self.theme["bg"],wraplength=760,justify="left").pack(anchor="w",pady=10)
+        self.refresh_performance()
+
+    def refresh_performance(self):
+        if not hasattr(self,"perf_label") or not self.perf_label.winfo_exists(): return
+        self.perf_label.configure(text="Checking…")
+        def worker():
+            try:
+                r=subprocess.run(["tasklist","/FI","IMAGENAME eq RobloxPlayerBeta.exe","/FO","CSV","/NH"],capture_output=True,text=True,timeout=5)
+                line=next((x for x in r.stdout.splitlines() if "RobloxPlayerBeta.exe" in x), "")
+                cols=line.split('","')
+                memory=cols[4].strip('"') if len(cols)>4 else "Not running"
+            except Exception: memory="Unavailable"
+            try:
+                r=subprocess.run(["ping","-n","1","-w","1500","www.roblox.com"],capture_output=True,text=True,timeout=4)
+                m=re.search(r"time[=<]([0-9]+)\s*ms",r.stdout,re.I)
+                ping=m.group(1)+" ms" if m else "No reply"
+            except Exception: ping="Unavailable"
+            def finish():
+                if hasattr(self,"perf_label") and self.perf_label.winfo_exists():
+                    self.perf_label.configure(text="Roblox process memory: {}\nNetwork sample: {}".format(memory,ping))
+            self.after(0,finish)
+        threading.Thread(target=worker,daemon=True).start()
+
+    def page_mod_browser(self):
+        self.hero("Mod Browser", "Search and open items already in your local mod library.")
+        self.label(self.content,"Local library browser only. It does not download unverified third-party files or install mods into Roblox.",9,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=(0,8))
+        query=tk.StringVar()
+        entry=tk.Entry(self.content,textvariable=query,bg=self.theme["panel"],fg=self.theme["fg"],insertbackground=self.theme["fg"],relief="flat")
+        entry.pack(fill="x",pady=(0,8),ipady=8)
+        p=self.panel(self.content); p.pack(fill="both",expand=True)
+        tree=ttk.Treeview(p,columns=("type","size"),show="tree headings")
+        tree.heading("#0",text="LIBRARY ITEM"); tree.heading("type",text="TYPE"); tree.heading("size",text="SIZE")
+        tree.pack(fill="both",expand=True,padx=8,pady=8)
+        def refresh(*_):
+            tree.delete(*tree.get_children())
+            for item in sorted(MODS_DIR.iterdir()):
+                if query.get().lower() not in item.name.lower(): continue
+                try:
+                    size=sum(x.stat().st_size for x in item.rglob("*") if x.is_file()) if item.is_dir() else item.stat().st_size
+                    tree.insert("","end",iid=str(item),text=item.name,values=("Folder" if item.is_dir() else item.suffix or "File",f"{size/1024:.1f} KB"))
+                except OSError: pass
+        query.trace_add("write",refresh); refresh()
+        row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=8)
+        self.button(row,"Import Files",self.import_mod_files,True).pack(side="left",padx=3)
+        def open_selected():
+            sel=tree.selection()
+            if not sel:return
+            path=Path(sel[0])
+            if path.is_dir(): self.open_path(path)
+            else:
+                try: os.startfile(str(path))
+                except Exception as exc: messagebox.showerror("Open failed",str(exc))
+        self.button(row,"Open Selected",open_selected).pack(side="left",padx=3)
+        self.button(row,"Open Library Folder",lambda:self.open_path(MODS_DIR)).pack(side="left",padx=3)
+
+    def page_activity_log(self):
+        self.hero("Activity Log", "Local history of important CosmoStrap actions.")
+        p=self.panel(self.content); p.pack(fill="both",expand=True)
+        box=tk.Text(p,height=24,bg=self.theme["panel2"],fg=self.theme["fg"],relief="flat",wrap="word")
+        box.pack(fill="both",expand=True,padx=12,pady=12)
+        path=LOGS_DIR/"activity.log"
+        box.insert("end",path.read_text(encoding="utf-8") if path.exists() else "No activity recorded yet.")
+        box.configure(state="disabled")
+        self.button(p,"Open Log Folder",lambda:self.open_path(LOGS_DIR)).pack(anchor="w",padx=12,pady=(0,10))
+
+    def reset_cosmostrap(self):
+        if not messagebox.askyesno("Reset CosmoStrap","Create a safety backup, then reset preferences and FastFlag profiles? Your mod library and Roblox installation will be kept."): return
+        try:
+            backup=BACKUPS_DIR/("Pre-Reset-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".zip")
+            with zipfile.ZipFile(backup,"w",zipfile.ZIP_DEFLATED) as archive:
+                if CONFIG_FILE.exists(): archive.write(CONFIG_FILE,"config.json")
+                for item in PROFILES_DIR.rglob("*"):
+                    if item.is_file(): archive.write(item,str(Path("Profiles")/item.relative_to(PROFILES_DIR)))
+            for item in PROFILES_DIR.glob("*.json"):
+                if item.name!="Default.json": item.unlink(missing_ok=True)
+            save_json(PROFILES_DIR/"Default.json",{})
+            self.config_data=DEFAULT_CONFIG.copy(); save_json(CONFIG_FILE,self.config_data)
+            self.log_activity("Reset","Preferences and FastFlag profiles restored")
+            messagebox.showinfo("Reset complete","Defaults restored. Safety backup saved: "+backup.name)
+            self.show_page("Home")
+        except Exception as exc: messagebox.showerror("Reset failed",str(exc))
 
     def page_about(self):
         self.hero("About CosmoStrap", "An independent community-made Roblox setup utility.")
