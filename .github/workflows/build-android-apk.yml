@@ -7,6 +7,11 @@ on:
         description: Existing GitHub release tag to attach the APK to
         required: true
         default: cosmostrap-desktop-5
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android-apk.yml'
 
 permissions:
   contents: write
@@ -42,7 +47,7 @@ jobs:
       - name: Attach APK to existing release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag }}
+          tag_name: ${{ github.event.inputs.release_tag || 'cosmostrap-desktop-5' }}
           files: CosmoStrap-Android.apk
           fail_on_unmatched_files: true
         env:
