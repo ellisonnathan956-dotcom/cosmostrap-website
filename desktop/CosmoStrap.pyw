@@ -11,6 +11,7 @@ import sys
 import tempfile
 import webbrowser
 import zipfile
+from tkinter import colorchooser
 from datetime import datetime, timedelta
 from pathlib import Path
 import tkinter as tk
@@ -37,7 +38,7 @@ THEMES = {
 DEFAULT_CONFIG = {
     "theme":"Cosmic Purple", "last_page":"Home", "roblox_path":"",
     "active_profile":"Default", "launch_args":"", "confirm_flags":True,
-    "mod_notes":{}, "cleaner_days":30, "roblox_profile_url":""
+    "mod_notes":{}, "cleaner_days":30, "roblox_profile_url":"", "accent_override":""
 }
 
 def load_json(path, fallback):
@@ -81,7 +82,9 @@ class CosmoStrap(tk.Tk):
         self.roblox_exe = Path(self.config_data.get("roblox_path") or "") if self.config_data.get("roblox_path") else find_roblox()
         self.flags = {}
         self.status = tk.StringVar(value="Ready")
-        self.theme = THEMES.get(self.config_data.get("theme"), THEMES["Cosmic Purple"])
+        self.theme = dict(THEMES.get(self.config_data.get("theme"), THEMES["Cosmic Purple"]))
+        if self.config_data.get("accent_override"):
+            self.theme["accent"] = self.config_data["accent_override"]
         self._style()
         self._layout()
         self.show_page(self.current_page if self.current_page in self.pages else "Home")
@@ -916,9 +919,18 @@ class CosmoStrap(tk.Tk):
             swatch=tk.Frame(row,bg=colors["accent"],width=28,height=22); swatch.pack(side="left",padx=(0,10)); swatch.pack_propagate(False)
             self.label(row,name,10,self.theme["fg"],bg=self.theme["panel"]).pack(side="left")
             self.button(row,"Use Theme",lambda n=name:self.set_theme(n)).pack(side="right")
-        self.label(self.content,"More launcher customization can be added later without copying another project's assets or source code.",9,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=10)
+        self.button(p,"Choose Custom Accent Color",self.choose_custom_accent).pack(anchor="w",padx=18,pady=(4,14))
+        self.label(self.content,"Custom accent applies after restarting CosmoStrap.",9,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=10)
+
+    def choose_custom_accent(self):
+        picked=colorchooser.askcolor(color=self.theme["accent"],title="Choose CosmoStrap accent")
+        if picked and picked[1]:
+            self.config_data["accent_override"]=picked[1]
+            save_json(CONFIG_FILE,self.config_data)
+            messagebox.showinfo("Accent saved","Restart CosmoStrap to apply your custom accent.")
 
     def set_theme(self,name):
+        self.config_data["accent_override"]=""
         self.config_data["theme"]=name; save_json(CONFIG_FILE,self.config_data)
         messagebox.showinfo("Theme saved","Restart CosmoStrap to apply the selected theme everywhere.")
         self.status.set(f"Theme set to {name}. Restart to apply.")
