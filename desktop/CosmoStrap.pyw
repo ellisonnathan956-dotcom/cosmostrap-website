@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.4"
+APP_VERSION = "2.2.6"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
