@@ -1,7 +1,11 @@
 import json
 import os
 import re
+import random
 import shutil
+import threading
+import urllib.parse
+import urllib.request
 import subprocess
 import sys
 import tempfile
@@ -13,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.2"
+APP_VERSION = "2.2.3"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
@@ -76,6 +80,10 @@ class CosmoStrap(tk.Tk):
         self.current_page = "Home"  # Always open to the main launcher menu.
         self.roblox_exe = Path(self.config_data.get("roblox_path") or "") if self.config_data.get("roblox_path") else find_roblox()
         self.flags = {}
+        presets = tk.Frame(self.content,bg=self.theme["bg"]); presets.pack(fill="x",pady=(0,8))
+        self.label(presets,"QUICK PRESETS",8,self.theme["muted"],True,bg=self.theme["bg"]).pack(side="left",padx=(0,8))
+        self.button(presets,"Gray Sky",lambda:self.apply_fastflag_preset("Gray Sky"),True).pack(side="left",padx=3)
+        self.button(presets,"No Textures",lambda:self.apply_fastflag_preset("No Textures")).pack(side="left",padx=3)
         self.flag_filter = tk.StringVar()
         self.status = tk.StringVar(value="Ready")
         self.theme = THEMES.get(self.config_data.get("theme"), THEMES["Cosmic Purple"])
@@ -118,7 +126,7 @@ class CosmoStrap(tk.Tk):
         tk.Label(self.sidebar, text="YOUR ROBLOX. YOUR ORBIT.", bg=self.theme["panel"], fg=self.theme["muted"],
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0,22))
         self.nav = {}
-        for name, glyph in [("Home","⌂"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
+        for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
             b = tk.Button(self.sidebar, text=f"  {glyph}   {name}", anchor="w", command=lambda n=name:self.show_page(n),
                           bg=self.theme["panel"], fg=self.theme["muted"], activebackground=self.theme["panel2"],
                           activeforeground=self.theme["fg"], relief="flat", bd=0, padx=15, pady=12,
@@ -141,7 +149,7 @@ class CosmoStrap(tk.Tk):
         self.content.pack(fill="both", expand=True, padx=28, pady=12)
         self.statusbar = tk.Label(self.main, textvariable=self.status, anchor="w", bg=self.theme["panel"], fg=self.theme["muted"], padx=15, pady=8, font=("Segoe UI",8))
         self.statusbar.pack(fill="x", side="bottom")
-        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Roblox Profile","FastFlags","Mods","Global Settings","Launch","Appearance","Tools","Settings","About"]}
+        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Quick Join","Roblox Profile","FastFlags","Mods","Global Settings","Launch","Appearance","Tools","Settings","About"]}
         self.refresh_install_status()
 
     def show_page(self, name):
@@ -197,6 +205,7 @@ class CosmoStrap(tk.Tk):
         menu.grid_columnconfigure(0, weight=1)
         menu.grid_columnconfigure(1, weight=1)
         menu.grid_columnconfigure(2, weight=1)
+        menu.grid_columnconfigure(3, weight=1)
 
         def menu_card(column, title, subtitle, action, primary=False):
             card = self.panel(menu)
@@ -210,6 +219,7 @@ class CosmoStrap(tk.Tk):
         menu_card(0, "Launch Roblox", "Open Roblox using your saved local setup.", self.launch_roblox, True)
         menu_card(1, "Settings", "Configure CosmoStrap and your preferences.", lambda: self.show_page("Settings"))
         menu_card(2, "Browser Version", "Open the CosmoStrap website in your browser.", self.open_browser_version)
+        menu_card(3, "Quick Join", "Find a Roblox experience and join a random public server.", lambda: self.show_page("Quick Join"))
 
         status = "Roblox detected on this PC" if self.roblox_exe and self.roblox_exe.exists() else "Roblox installation not detected"
         tk.Label(wrap, text=status, bg=self.theme["bg"],
@@ -218,6 +228,107 @@ class CosmoStrap(tk.Tk):
         tk.Label(wrap, text="More tools — FastFlags, profiles, mods and diagnostics — are available from the left sidebar.",
                  bg=self.theme["bg"], fg=self.theme["muted"], font=("Segoe UI", 9),
                  wraplength=760, justify="center").pack(pady=4)
+
+    def page_quick_join(self):
+        self.hero("Quick Join", "Search for a Roblox experience, then join one randomly selected available public server.")
+        panel=self.panel(self.content); panel.pack(fill="x",pady=5)
+        self.label(panel,"GAME / EXPERIENCE NAME",10,self.theme["muted"],True).pack(anchor="w",padx=18,pady=(15,5))
+        self.quick_join_entry=tk.Entry(panel,bg=self.theme["panel2"],fg=self.theme["fg"],insertbackground=self.theme["fg"],relief="flat",font=("Segoe UI",11))
+        self.quick_join_entry.pack(fill="x",padx=18,ipady=9,pady=5)
+        self.quick_join_entry.bind("<Return>",lambda _event:self.search_quick_join())
+        self.quick_join_search_button=self.button(panel,"Find Game",self.search_quick_join,True)
+        self.quick_join_search_button.pack(anchor="w",padx=18,pady=(5,12))
+        self.label(self.content,"SEARCH RESULTS — select the exact experience you want",9,self.theme["muted"],True,bg=self.theme["bg"]).pack(anchor="w",pady=(12,5))
+        holder=self.panel(self.content); holder.pack(fill="both",expand=True,pady=4)
+        self.quick_join_list=tk.Listbox(holder,bg=self.theme["panel2"],fg=self.theme["fg"],selectbackground=self.theme["accent"],selectforeground="#ffffff",relief="flat",font=("Segoe UI",10),height=9,exportselection=False)
+        self.quick_join_list.pack(fill="both",expand=True,padx=9,pady=9)
+        row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=10)
+        self.quick_join_button=self.button(row,"Join Random Server",self.join_random_server,True)
+        self.quick_join_button.pack(side="left")
+        self.quick_join_status=tk.StringVar(value="Enter a game name and choose Find Game.")
+        tk.Label(self.content,textvariable=self.quick_join_status,bg=self.theme["bg"],fg=self.theme["muted"],font=("Segoe UI",9),wraplength=760,justify="left").pack(anchor="w",pady=(2,8))
+        self.quick_join_results=[]
+
+    def _roblox_api_json(self, url):
+        request=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (compatible; CosmoStrap/2.2.3)","Accept":"application/json"})
+        with urllib.request.urlopen(request,timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+
+    def search_quick_join(self):
+        keyword=self.quick_join_entry.get().strip()
+        if len(keyword)<2:
+            messagebox.showinfo("Enter a game name","Type at least two characters to search Roblox experiences.")
+            return
+        self.quick_join_search_button.configure(state="disabled")
+        self.quick_join_status.set("Searching Roblox experiences…")
+        self.quick_join_list.delete(0,"end")
+        self.quick_join_results=[]
+        def worker():
+            try:
+                query=urllib.parse.urlencode({"keyword":keyword,"limit":20,"sortOrder":"Relevance"})
+                payload=self._roblox_api_json("https://games.roblox.com/v1/games/search?"+query)
+                results=[]
+                for item in payload.get("data",[]):
+                    place_id=item.get("rootPlaceId") or item.get("placeId")
+                    if place_id:
+                        creator=item.get("creator") or {}
+                        results.append({"name":item.get("name","Untitled experience"),"place_id":int(place_id),"creator":creator.get("name","")})
+                self.after(0,lambda:self._quick_join_search_done(results,None))
+            except Exception as exc:
+                self.after(0,lambda error=str(exc):self._quick_join_search_done([],error))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def _quick_join_search_done(self, results, error):
+        self.quick_join_search_button.configure(state="normal")
+        if error:
+            self.quick_join_status.set("Roblox search failed: "+error)
+            return
+        self.quick_join_results=results
+        for item in results:
+            suffix=f"  —  {item['creator']}" if item["creator"] else ""
+            self.quick_join_list.insert("end",item["name"]+suffix)
+        self.quick_join_status.set(f"Found {len(results)} experience(s). Select one, then choose Join Random Server." if results else "No matching experiences found. Try a different search.")
+
+    def join_random_server(self):
+        selection=self.quick_join_list.curselection()
+        if not selection or selection[0]>=len(self.quick_join_results):
+            messagebox.showinfo("Choose a game","Search for a game and select it from the results first.")
+            return
+        game=self.quick_join_results[selection[0]]
+        self.quick_join_button.configure(state="disabled")
+        self.quick_join_status.set("Looking for an available public server…")
+        def worker():
+            try:
+                base=f"https://games.roblox.com/v1/games/{game['place_id']}/servers/Public"
+                params={"sortOrder":"Asc","limit":100}
+                servers=[]
+                for page in range(2):
+                    url=base+"?"+urllib.parse.urlencode(params)
+                    payload=self._roblox_api_json(url)
+                    servers.extend(server for server in payload.get("data",[]) if server.get("id") and server.get("playing",0)<server.get("maxPlayers",0))
+                    cursor=payload.get("nextPageCursor")
+                    if not cursor or servers:break
+                    params["cursor"]=cursor
+                if not servers:
+                    raise RuntimeError("No joinable public servers were returned. The experience may be private, full, or unavailable.")
+                server=random.choice(servers)
+                join_url=f"roblox://experiences/start?placeId={game['place_id']}&gameInstanceId={urllib.parse.quote(str(server['id']))}"
+                self.after(0,lambda:self._quick_join_launch_done(join_url,game["name"],None))
+            except Exception as exc:
+                self.after(0,lambda error=str(exc):self._quick_join_launch_done(None,game["name"],error))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def _quick_join_launch_done(self, join_url, game_name, error):
+        self.quick_join_button.configure(state="normal")
+        if error:
+            self.quick_join_status.set("Could not join: "+error)
+            return
+        try:
+            os.startfile(join_url)
+            self.quick_join_status.set(f"Opening a randomly selected public server for {game_name} in Roblox…")
+            self.status.set("Quick Join launch requested.")
+        except Exception as exc:
+            self.quick_join_status.set("Roblox could not be opened: "+str(exc))
 
     def page_roblox_profile(self):
         self.hero("Roblox Profile", "Link a public Roblox profile to CosmoStrap. This does not sign in or request account credentials.")
@@ -316,6 +427,21 @@ class CosmoStrap(tk.Tk):
         self.button(controls,"Remove Selected",self.remove_flag).pack(side="left",padx=3)
         self.button(controls,"Clear Profile",self.clear_flags).pack(side="left",padx=3)
         self.label(controls,"Only use flags you understand; unsupported settings may be ignored.",8,self.theme["muted"],bg=self.theme["bg"]).pack(side="right")
+
+    def apply_fastflag_preset(self, preset):
+        presets = {
+            "Gray Sky": {"FFlagDebugSkyGray": "True"},
+            # Roblox exposes a lowest texture-quality override, not a guaranteed
+            # switch that removes every texture from every experience.
+            "No Textures": {"DFFlagTextureQualityOverrideEnabled": "True", "DFIntTextureQualityOverride": "0"},
+        }
+        values=presets.get(preset)
+        if not values:return
+        self.flags.update(values)
+        self.save_active_flags()
+        self.show_page("FastFlags")
+        note="Gray Sky added. It only affects experiences using Roblox's default skybox." if preset=="Gray Sky" else "Lowest texture-quality flags added. Roblox may ignore them; this does not guarantee every texture disappears."
+        self.status.set(note)
 
     def save_active_flags(self):
         save_json(self.profile_path(self.config_data.get("active_profile","Default")),self.flags)
@@ -664,7 +790,7 @@ class CosmoStrap(tk.Tk):
             "Roblox may ignore or restrict FastFlags. No flag is guaranteed to work.",
             "The mod page organizes files locally; it does not inject, patch, or install mods into Roblox.",
             "CosmoStrap does not collect Roblox passwords, cookies, or account tokens.",
-            "This build does not include account switching, Discord Rich Presence, server-region joining, or multi-instance launching.",
+            "Quick Join searches public experiences and requests a random available public server; Roblox controls the final launch.",
         ]
         for line in limitations:
             self.label(p,"• "+line,9,self.theme["muted"],wraplength=760,justify="left").pack(anchor="w",padx=22,pady=3)
