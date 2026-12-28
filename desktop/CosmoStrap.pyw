@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.3"
+APP_VERSION = "2.2.4"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
@@ -80,17 +80,15 @@ class CosmoStrap(tk.Tk):
         self.current_page = "Home"  # Always open to the main launcher menu.
         self.roblox_exe = Path(self.config_data.get("roblox_path") or "") if self.config_data.get("roblox_path") else find_roblox()
         self.flags = {}
-        presets = tk.Frame(self.content,bg=self.theme["bg"]); presets.pack(fill="x",pady=(0,8))
-        self.label(presets,"QUICK PRESETS",8,self.theme["muted"],True,bg=self.theme["bg"]).pack(side="left",padx=(0,8))
-        self.button(presets,"Gray Sky",lambda:self.apply_fastflag_preset("Gray Sky"),True).pack(side="left",padx=3)
-        self.button(presets,"No Textures",lambda:self.apply_fastflag_preset("No Textures")).pack(side="left",padx=3)
-        self.flag_filter = tk.StringVar()
         self.status = tk.StringVar(value="Ready")
         self.theme = THEMES.get(self.config_data.get("theme"), THEMES["Cosmic Purple"])
         self._style()
         self._layout()
         self.show_page(self.current_page if self.current_page in self.pages else "Home")
         self.protocol("WM_DELETE_WINDOW", self.on_close)
+        # Check for updates automatically on startup in the packaged desktop app.
+        if getattr(sys, "frozen", False):
+            self.after(1800, lambda: self.check_for_updates(silent=True))
 
     def _style(self):
         self.configure(bg=self.theme["bg"])
@@ -188,6 +186,97 @@ class CosmoStrap(tk.Tk):
 
     def open_browser_version(self):
         webbrowser.open("https://ellisonnathan956-dotcom.github.io/cosmostrap-website/app.html")
+
+    def check_for_updates(self, silent=True):
+        if getattr(self, "_update_check_running", False):
+            return
+        self._update_check_running = True
+        self.status.set("Checking for CosmoStrap updates…")
+
+        def worker():
+            try:
+                request = urllib.request.Request(
+                    "https://api.github.com/repos/ellisonnathan956-dotcom/cosmostrap-website/releases/latest",
+                    headers={"User-Agent": "CosmoStrap-Updater", "Accept": "application/vnd.github+json"}
+                )
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    release = json.loads(response.read().decode("utf-8"))
+                if release.get("draft") or release.get("prerelease"):
+                    raise RuntimeError("The latest GitHub release is not a stable release.")
+                release_name = release.get("name") or ""
+                match = re.search(r"CosmoStrap Desktop\s+(\d+(?:\.\d+){1,2})", release_name, re.I)
+                latest_version = match.group(1) if match else None
+                assets = release.get("assets") or []
+                installer = next((a for a in assets if a.get("name", "").lower() == "cosmostrap-setup.exe"), None)
+                if not latest_version or not installer or not installer.get("browser_download_url"):
+                    raise RuntimeError("The latest release does not contain a recognized Windows installer.")
+                current = tuple(int(x) for x in APP_VERSION.split("."))
+                latest = tuple(int(x) for x in latest_version.split("."))
+                if latest > current:
+                    self.after(0, lambda: self._offer_update(latest_version, installer["browser_download_url"]))
+                else:
+                    self.after(0, lambda: self._update_check_finished(silent, "CosmoStrap is up to date."))
+            except Exception as exc:
+                self.after(0, lambda error=str(exc): self._update_check_finished(silent, "Update check failed: " + error))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _update_check_finished(self, silent, message):
+        self._update_check_running = False
+        self.status.set(message)
+        if not silent and message != "CosmoStrap is up to date.":
+            messagebox.showwarning("CosmoStrap updater", message)
+        elif not silent:
+            messagebox.showinfo("CosmoStrap updater", message)
+
+    def _offer_update(self, version, download_url):
+        self._update_check_running = False
+        if not messagebox.askyesno(
+            "CosmoStrap update available",
+            f"CosmoStrap {version} is available. Download and install it now? CosmoStrap will close during installation."
+        ):
+            self.status.set(f"Update {version} is available.")
+            return
+        self.status.set(f"Downloading CosmoStrap {version}…")
+
+        def worker():
+            try:
+                update_dir = APP_DIR / "Updates"
+                update_dir.mkdir(parents=True, exist_ok=True)
+                installer = update_dir / "CosmoStrap-Setup.exe"
+                request = urllib.request.Request(download_url, headers={"User-Agent": "CosmoStrap-Updater"})
+                with urllib.request.urlopen(request, timeout=60) as response, installer.open("wb") as output:
+                    shutil.copyfileobj(response, output)
+                if installer.stat().st_size < 100000:
+                    raise RuntimeError("The downloaded installer appears incomplete.")
+                app_exe = Path(sys.executable).resolve()
+                batch = update_dir / "install-update.bat"
+                batch.write_text(
+                    "@echo off\r\n"
+                    "timeout /t 2 /nobreak >nul\r\n"
+                    f'start /wait "" "{installer}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART\r\n'
+                    f'if exist "{app_exe}" start "" "{app_exe}"\r\n'
+                    'del "%~f0"\r\n',
+                    encoding="utf-8"
+                )
+                self.after(0, lambda: self._start_update_install(batch))
+            except Exception as exc:
+                self.after(0, lambda error=str(exc): self._update_install_failed(error))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _update_install_failed(self, error):
+        self.status.set("Update installation failed.")
+        messagebox.showerror("Update failed", error)
+
+    def _start_update_install(self, batch):
+        try:
+            save_json(CONFIG_FILE, self.config_data)
+            subprocess.Popen(
+                ["cmd.exe", "/c", "start", "", str(batch)],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )
+            self.destroy()
+        except Exception as exc:
+            self._update_install_failed(str(exc))
 
     def page_home(self):
         # Main launcher menu: the first screen users see when CosmoStrap opens.
@@ -386,6 +475,11 @@ class CosmoStrap(tk.Tk):
 
     def page_fastflags(self):
         self.hero("FastFlag Studio", "Create profiles, search values, and apply JSON settings with automatic backups.")
+        presets = tk.Frame(self.content, bg=self.theme["bg"])
+        presets.pack(fill="x", pady=(0, 8))
+        self.label(presets, "QUICK PRESETS", 8, self.theme["muted"], True, bg=self.theme["bg"]).pack(side="left", padx=(0, 8))
+        self.button(presets, "Gray Sky", lambda: self.apply_fastflag_preset("Gray Sky"), True).pack(side="left", padx=3)
+        self.button(presets, "No Textures", lambda: self.apply_fastflag_preset("No Textures")).pack(side="left", padx=3)
         bar = tk.Frame(self.content,bg=self.theme["bg"]); bar.pack(fill="x",pady=(0,8))
         profiles = sorted(p.stem for p in PROFILES_DIR.glob("*.json"))
         if "Default" not in profiles:
@@ -430,10 +524,10 @@ class CosmoStrap(tk.Tk):
 
     def apply_fastflag_preset(self, preset):
         presets = {
-            "Gray Sky": {"FFlagDebugSkyGray": "True"},
+            "Gray Sky": {"FFlagDebugSkyGray": True},
             # Roblox exposes a lowest texture-quality override, not a guaranteed
             # switch that removes every texture from every experience.
-            "No Textures": {"DFFlagTextureQualityOverrideEnabled": "True", "DFIntTextureQualityOverride": "0"},
+            "No Textures": {"DFFlagTextureQualityOverrideEnabled": True, "DFIntTextureQualityOverride": 0},
         }
         values=presets.get(preset)
         if not values:return
@@ -542,6 +636,25 @@ class CosmoStrap(tk.Tk):
 
     def page_mods(self):
         self.hero("Mod Library", "Import and organize your own files. This page does not inject or automatically install mods into Roblox.")
+        cursor_panel = self.panel(self.content)
+        cursor_panel.pack(fill="x", pady=(0, 10))
+        self.label(cursor_panel, "MOUSE CURSOR", 10, self.theme["muted"], True).pack(anchor="w", padx=16, pady=(12, 5))
+        cursor_row = tk.Frame(cursor_panel, bg=self.theme["panel"])
+        cursor_row.pack(fill="x", padx=16, pady=(0, 12))
+        self.label(cursor_row, "Cursor style", 9, self.theme["fg"], bg=self.theme["panel"]).pack(side="left", padx=(0, 12))
+        self.mouse_cursor_var = tk.StringVar(value=self.config_data.get("mouse_cursor", "Regular"))
+        cursor_dropdown = ttk.Combobox(
+            cursor_row, textvariable=self.mouse_cursor_var,
+            values=["Cartoony White", "Angular", "Regular"],
+            state="readonly", width=22
+        )
+        cursor_dropdown.pack(side="left")
+        cursor_dropdown.bind("<<ComboboxSelected>>", self.save_mouse_cursor)
+        self.label(
+            cursor_panel,
+            "This saves your cursor preference in CosmoStrap. Actual Roblox cursor replacement requires compatible cursor assets; this dropdown alone does not replace game files.",
+            8, self.theme["muted"], wraplength=760, justify="left"
+        ).pack(anchor="w", padx=16, pady=(0, 12))
         row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=(0,8))
         self.button(row,"Import Files",self.import_mod_files,True).pack(side="left",padx=3)
         self.button(row,"Import ZIP",self.import_mod_zip).pack(side="left",padx=3)
@@ -555,6 +668,14 @@ class CosmoStrap(tk.Tk):
         self.mod_tree.pack(fill="both",expand=True,padx=8,pady=8)
         self.refresh_mods()
         self.label(self.content,"Mods are stored in CosmoStrap's library only. Check each mod's source and compatibility before using it.",8,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=8)
+
+    def save_mouse_cursor(self, _event=None):
+        choice = self.mouse_cursor_var.get()
+        if choice not in ("Cartoony White", "Angular", "Regular"):
+            choice = "Regular"
+        self.config_data["mouse_cursor"] = choice
+        save_json(CONFIG_FILE, self.config_data)
+        self.status.set(f"Mouse cursor preference saved: {choice}. Compatible cursor assets are still required to change Roblox's in-game cursor.")
 
     def refresh_mods(self):
         if not hasattr(self,"mod_tree"):return
@@ -785,6 +906,7 @@ class CosmoStrap(tk.Tk):
         p=self.panel(self.content); p.pack(fill="x")
         self.label(p,f"COSMOSTRAP {APP_VERSION}",16,self.theme["fg"],True).pack(anchor="w",padx=20,pady=(18,7))
         self.label(p,"CosmoStrap is not affiliated with or endorsed by Roblox Corporation, Froststrap, Fishstrap, or Bloxstrap.",9,self.theme["muted"],wraplength=760,justify="left").pack(anchor="w",padx=20,pady=5)
+        self.button(p, "Check for Updates", lambda: self.check_for_updates(silent=False)).pack(anchor="w", padx=20, pady=(8, 4))
         self.label(p,"Important limitations",11,self.theme["fg"],True).pack(anchor="w",padx=20,pady=(14,5))
         limitations=[
             "Roblox may ignore or restrict FastFlags. No flag is guaranteed to work.",
