@@ -13,7 +13,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.1"
+APP_VERSION = "2.2.2"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
@@ -118,7 +118,7 @@ class CosmoStrap(tk.Tk):
         tk.Label(self.sidebar, text="YOUR ROBLOX. YOUR ORBIT.", bg=self.theme["panel"], fg=self.theme["muted"],
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0,22))
         self.nav = {}
-        for name, glyph in [("Home","⌂"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
+        for name, glyph in [("Home","⌂"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
             b = tk.Button(self.sidebar, text=f"  {glyph}   {name}", anchor="w", command=lambda n=name:self.show_page(n),
                           bg=self.theme["panel"], fg=self.theme["muted"], activebackground=self.theme["panel2"],
                           activeforeground=self.theme["fg"], relief="flat", bd=0, padx=15, pady=12,
@@ -141,7 +141,7 @@ class CosmoStrap(tk.Tk):
         self.content.pack(fill="both", expand=True, padx=28, pady=12)
         self.statusbar = tk.Label(self.main, textvariable=self.status, anchor="w", bg=self.theme["panel"], fg=self.theme["muted"], padx=15, pady=8, font=("Segoe UI",8))
         self.statusbar.pack(fill="x", side="bottom")
-        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Roblox Profile","FastFlags","Mods","Launch","Appearance","Tools","Settings","About"]}
+        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Roblox Profile","FastFlags","Mods","Global Settings","Launch","Appearance","Tools","Settings","About"]}
         self.refresh_install_status()
 
     def show_page(self, name):
