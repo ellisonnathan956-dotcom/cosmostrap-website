@@ -1,5 +1,5 @@
 #define MyAppName "CosmoStrap"
-#define MyAppVersion "2.2.3"
+#define MyAppVersion "2.2.6"
 #define MyAppPublisher "CosmoStrap Community"
 #define MyAppExeName "CosmoStrap.exe"
 
