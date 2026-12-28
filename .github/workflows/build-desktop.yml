@@ -45,14 +45,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: cosmostrap-desktop-${{ github.run_number }}
-          name: CosmoStrap Desktop 2.2.6 (Build ${{ github.run_number }})
+          name: CosmoStrap Desktop 2.2.7 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
-            CosmoStrap Desktop 2.2.6
+            CosmoStrap Desktop 2.2.7
             - Automatic startup update checks with installer download and restart.
             - Mods tab mouse cursor preference dropdown: Cartoony White, Angular, Regular.
-            - FastFlags quick presets remain available in the FastFlags tab.
-            - Roblox may ignore unsupported FastFlags; cursor preference is saved locally and requires compatible assets for an in-game cursor replacement.
+            - Mod Manager: import files, preview image files, and enable/disable library entries.
+            - Quick Join favorites and available server player-count/region information; Backup Center ZIP export and restore for settings, profiles, and mod library.
           generate_release_notes: true
           make_latest: true
           files: desktop/installer/CosmoStrap-Setup.exe
