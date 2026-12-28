@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="300" viewBox="0 0 1100 300" role="img" aria-labelledby="title desc">
+<title id="title">Cosmostrap</title><desc id="desc">Cosmostrap wordmark with a glowing purple and blue cosmic square logo.</desc>
+<defs>
+ <linearGradient id="cosmos" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#a100ff"/><stop offset=".48" stop-color="#5424ff"/><stop offset="1" stop-color="#00cfff"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff42ff"/><stop offset=".55" stop-color="#8a43ff"/><stop offset="1" stop-color="#00eaff"/></linearGradient>
+ <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="stars" width="47" height="43" patternUnits="userSpaceOnUse"><circle cx="5" cy="8" r="1.4" fill="#fff"/><circle cx="29" cy="23" r="1" fill="#b8f7ff"/><path d="M39 4v5M36.5 6.5h5" stroke="#fff" stroke-width=".8"/></pattern>
+ <clipPath id="frame"><path fill-rule="evenodd" d="M150 28 L277 65 L240 235 L70 198 Z M142 95 L205 112 L188 177 L122 160 Z"/></clipPath>
+</defs>
+<rect width="1100" height="300" fill="#fff"/>
+<g transform="translate(0 0)" filter="url(#glow)">
+ <path d="M150 28 L277 65 L240 235 L70 198 Z M142 95 L205 112 L188 177 L122 160 Z" fill="url(#cosmos)" fill-rule="evenodd" stroke="url(#edge)" stroke-width="5" stroke-linejoin="round"/>
+ <g clip-path="url(#frame)" fill="none" stroke-linecap="round">
+  <path d="M62 180 C110 140 85 115 150 94 S190 45 226 55 S250 95 282 70 M70 205 C105 175 117 160 130 126 S169 96 175 64 S220 20 250 45 M110 220 C143 190 150 168 180 150 S212 116 220 85 S257 75 286 45" stroke="#e7baff" stroke-width="3" opacity=".9"/>
+  <path d="M65 145 C105 120 100 75 145 78 S178 40 207 51 M93 213 C132 180 130 143 165 133 S206 91 242 102 M165 235 C175 195 207 180 210 145 S247 119 278 112" stroke="#65eaff" stroke-width="2.5" opacity=".95"/>
+  <path d="M58 165 L103 137 L121 112 L151 105 L167 76 M125 218 L153 187 L169 163 L202 150 L221 120 M194 237 L207 201 L231 179 L240 144 L271 126" stroke="#fff" stroke-width="1.5" opacity=".85"/>
+  <rect x="60" y="20" width="230" height="225" fill="url(#stars)" opacity=".75"/>
+ </g>
+</g>
+<text x="330" y="178" font-family="Arial, Helvetica, sans-serif" font-size="112" font-weight="400" letter-spacing="-4" fill="#111">Cosmostrap</text>
+</svg>
