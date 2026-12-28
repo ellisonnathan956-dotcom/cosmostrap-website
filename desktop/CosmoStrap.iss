@@ -1,5 +1,5 @@
 #define MyAppName "CosmoStrap"
-#define MyAppVersion "2.2.6"
+#define MyAppVersion "2.2.7"
 #define MyAppPublisher "CosmoStrap Community"
 #define MyAppExeName "CosmoStrap.exe"
 
@@ -16,6 +16,9 @@ Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
+CloseApplications=yes
+CloseApplicationsFilter=CosmoStrap.exe
+RestartApplications=no
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Files]
