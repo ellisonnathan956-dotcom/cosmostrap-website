@@ -23,6 +23,10 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check Python syntax
+        working-directory: desktop
+        run: python -m py_compile CosmoStrap.pyw
+
       - name: Install PyInstaller
         run: python -m pip install --upgrade pyinstaller
 
@@ -41,7 +45,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: cosmostrap-desktop-${{ github.run_number }}
-          name: CosmoStrap Desktop 2.2.1 (Build ${{ github.run_number }})
+          name: CosmoStrap Desktop 2.2.2 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           make_latest: true
