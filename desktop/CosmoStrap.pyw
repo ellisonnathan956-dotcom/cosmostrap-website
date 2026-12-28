@@ -17,7 +17,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 
 APP_NAME = "CosmoStrap"
-APP_VERSION = "2.2.6"
+APP_VERSION = "2.2.7"
 LOCAL = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local"))
 APP_DIR = LOCAL / APP_NAME
 PROFILES_DIR = APP_DIR / "Profiles"
@@ -124,7 +124,8 @@ class CosmoStrap(tk.Tk):
         tk.Label(self.sidebar, text="YOUR ROBLOX. YOUR ORBIT.", bg=self.theme["panel"], fg=self.theme["muted"],
                  font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0,22))
         self.nav = {}
-        for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
+        for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Backups","◫"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
+        # Backup Center is part of the desktop navigation.
             b = tk.Button(self.sidebar, text=f"  {glyph}   {name}", anchor="w", command=lambda n=name:self.show_page(n),
                           bg=self.theme["panel"], fg=self.theme["muted"], activebackground=self.theme["panel2"],
                           activeforeground=self.theme["fg"], relief="flat", bd=0, padx=15, pady=12,
@@ -147,7 +148,7 @@ class CosmoStrap(tk.Tk):
         self.content.pack(fill="both", expand=True, padx=28, pady=12)
         self.statusbar = tk.Label(self.main, textvariable=self.status, anchor="w", bg=self.theme["panel"], fg=self.theme["muted"], padx=15, pady=8, font=("Segoe UI",8))
         self.statusbar.pack(fill="x", side="bottom")
-        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Quick Join","Roblox Profile","FastFlags","Mods","Global Settings","Launch","Appearance","Tools","Settings","About"]}
+        self.pages = {name: getattr(self, f"page_{name.lower().replace(' ', '_')}") for name in ["Home","Quick Join","Roblox Profile","FastFlags","Mods","Backups","Global Settings","Launch","Appearance","Tools","Settings","About"]}
         self.refresh_install_status()
 
     def show_page(self, name):
@@ -334,6 +335,9 @@ class CosmoStrap(tk.Tk):
         row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=10)
         self.quick_join_button=self.button(row,"Join Random Server",self.join_random_server,True)
         self.quick_join_button.pack(side="left")
+        self.button(row,"Save Favorite",self.save_quick_join_favorite).pack(side="left",padx=7)
+        self.quick_favorites_var=tk.StringVar(value="Favorites: "+", ".join(x.get("name","") for x in self.config_data.get("quick_join_favorites",[])))
+        tk.Label(self.content,textvariable=self.quick_favorites_var,bg=self.theme["bg"],fg=self.theme["muted"],font=("Segoe UI",9)).pack(anchor="w",pady=4)
         self.quick_join_status=tk.StringVar(value="Enter a game name and choose Find Game.")
         tk.Label(self.content,textvariable=self.quick_join_status,bg=self.theme["bg"],fg=self.theme["muted"],font=("Segoe UI",9),wraplength=760,justify="left").pack(anchor="w",pady=(2,8))
         self.quick_join_results=[]
@@ -378,6 +382,17 @@ class CosmoStrap(tk.Tk):
             self.quick_join_list.insert("end",item["name"]+suffix)
         self.quick_join_status.set(f"Found {len(results)} experience(s). Select one, then choose Join Random Server." if results else "No matching experiences found. Try a different search.")
 
+    def save_quick_join_favorite(self):
+        selection=self.quick_join_list.curselection()
+        if not selection or selection[0]>=len(self.quick_join_results):
+            messagebox.showinfo("Choose a game","Select an experience from search results first."); return
+        game=self.quick_join_results[selection[0]]
+        favorites=self.config_data.setdefault("quick_join_favorites",[])
+        if not any(int(x.get("place_id",0))==game["place_id"] for x in favorites):
+            favorites.append({"name":game["name"],"place_id":game["place_id"]})
+        save_json(CONFIG_FILE,self.config_data)
+        self.quick_favorites_var.set("Favorites: "+", ".join(x.get("name","") for x in favorites))
+
     def join_random_server(self):
         selection=self.quick_join_list.curselection()
         if not selection or selection[0]>=len(self.quick_join_results):
@@ -401,20 +416,24 @@ class CosmoStrap(tk.Tk):
                 if not servers:
                     raise RuntimeError("No joinable public servers were returned. The experience may be private, full, or unavailable.")
                 server=random.choice(servers)
+                server_info={"playing":server.get("playing"),"maxPlayers":server.get("maxPlayers"),"region":server.get("region") or server.get("location")}
                 join_url=f"roblox://experiences/start?placeId={game['place_id']}&gameInstanceId={urllib.parse.quote(str(server['id']))}"
                 self.after(0,lambda:self._quick_join_launch_done(join_url,game["name"],None))
             except Exception as exc:
                 self.after(0,lambda error=str(exc):self._quick_join_launch_done(None,game["name"],error))
         threading.Thread(target=worker,daemon=True).start()
 
-    def _quick_join_launch_done(self, join_url, game_name, error):
+    def _quick_join_launch_done(self, join_url, game_name, error, server_info=None):
         self.quick_join_button.configure(state="normal")
         if error:
             self.quick_join_status.set("Could not join: "+error)
             return
         try:
             os.startfile(join_url)
-            self.quick_join_status.set(f"Opening a randomly selected public server for {game_name} in Roblox…")
+            info=server_info or {}
+            players=str(info.get("playing","?"))+"/"+str(info.get("maxPlayers","?"))
+            region=info.get("region") or "region unavailable"
+            self.quick_join_status.set(f"Opening {game_name} · {players} players · {region}")
             self.status.set("Quick Join launch requested.")
         except Exception as exc:
             self.quick_join_status.set("Roblox could not be opened: "+str(exc))
@@ -658,12 +677,15 @@ class CosmoStrap(tk.Tk):
         row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=(0,8))
         self.button(row,"Import Files",self.import_mod_files,True).pack(side="left",padx=3)
         self.button(row,"Import ZIP",self.import_mod_zip).pack(side="left",padx=3)
+        self.button(row,"Enable Selected",lambda:self.set_mod_enabled(True)).pack(side="left",padx=3)
+        self.button(row,"Disable Selected",lambda:self.set_mod_enabled(False)).pack(side="left",padx=3)
+        self.button(row,"Preview Image",self.preview_mod_image).pack(side="left",padx=3)
         self.button(row,"Open Library Folder",lambda:self.open_path(MODS_DIR)).pack(side="left",padx=3)
         self.button(row,"Export List",self.export_mod_list).pack(side="left",padx=3)
         self.button(row,"Remove Selected",self.remove_mod).pack(side="right",padx=3)
         holder=self.panel(self.content); holder.pack(fill="both",expand=True)
-        self.mod_tree=ttk.Treeview(holder,columns=("name","type","size"),show="headings")
-        for c,t,w in [("name","FILE / FOLDER",480),("type","TYPE",140),("size","SIZE",140)]:
+        self.mod_tree=ttk.Treeview(holder,columns=("name","type","size","state"),show="headings")
+        for c,t,w in [("name","FILE / FOLDER",350),("type","TYPE",100),("size","SIZE",100),("state","LIBRARY",110)]:
             self.mod_tree.heading(c,text=t); self.mod_tree.column(c,width=w)
         self.mod_tree.pack(fill="both",expand=True,padx=8,pady=8)
         self.refresh_mods()
@@ -683,8 +705,33 @@ class CosmoStrap(tk.Tk):
         for p in sorted(MODS_DIR.iterdir()):
             try:
                 size=sum(x.stat().st_size for x in p.rglob("*") if x.is_file()) if p.is_dir() else p.stat().st_size
-                self.mod_tree.insert("","end",iid=str(p),values=(p.name,"Folder" if p.is_dir() else p.suffix or "File",f"{size/1024:.1f} KB"))
+                enabled=str(p) in self.config_data.setdefault("enabled_mods",[])
+                self.mod_tree.insert("","end",iid=str(p),values=(p.name,"Folder" if p.is_dir() else p.suffix or "File",f"{size/1024:.1f} KB","Enabled" if enabled else "Disabled"))
             except OSError: pass
+
+    def set_mod_enabled(self, enabled):
+        selected=self.mod_tree.selection()
+        if not selected:return
+        path=str(Path(selected[0]))
+        active=self.config_data.setdefault("enabled_mods",[])
+        if enabled and path not in active:active.append(path)
+        if not enabled and path in active:active.remove(path)
+        save_json(CONFIG_FILE,self.config_data)
+        self.refresh_mods()
+        self.status.set("Saved CosmoStrap library state; this does not install files into Roblox.")
+
+    def preview_mod_image(self):
+        selected=self.mod_tree.selection()
+        if not selected:return
+        path=Path(selected[0])
+        if path.is_dir():
+            images=[x for x in path.rglob("*") if x.is_file() and x.suffix.lower() in (".png",".jpg",".jpeg",".gif",".webp")]
+            if not images:
+                messagebox.showinfo("Preview","No image found in this folder.");return
+            path=images[0]
+        if path.suffix.lower() not in (".png",".jpg",".jpeg",".gif",".webp"):
+            messagebox.showinfo("Preview","Select an image or folder containing one.");return
+        os.startfile(str(path))
 
     def import_mod_files(self):
         paths=filedialog.askopenfilenames()
@@ -736,6 +783,56 @@ class CosmoStrap(tk.Tk):
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
                 self.refresh_mods()
             except Exception as e: messagebox.showerror("Remove failed",str(e))
+
+    def page_backups(self):
+        self.hero("Backup Center","Back up settings, FastFlag profiles, and your local mod library.")
+        panel=self.panel(self.content); panel.pack(fill="x",pady=5)
+        row=tk.Frame(panel,bg=self.theme["panel"]); row.pack(fill="x",padx=15,pady=15)
+        self.button(row,"Create Backup ZIP",self.create_backup,True).pack(side="left",padx=4)
+        self.button(row,"Restore Backup ZIP",self.restore_backup).pack(side="left",padx=4)
+        self.button(row,"Open Backup Folder",lambda:self.open_path(BACKUPS_DIR)).pack(side="left",padx=4)
+        self.label(self.content,"A pre-restore backup is created automatically. Roblox client files are not included.",9,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=8)
+
+    def create_backup(self):
+        target=filedialog.asksaveasfilename(defaultextension=".zip",initialdir=str(BACKUPS_DIR),initialfile="CosmoStrap-Backup-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".zip",filetypes=[("ZIP backup","*.zip")])
+        if not target:return
+        try:
+            with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as archive:
+                if CONFIG_FILE.exists():archive.write(CONFIG_FILE,"config.json")
+                for name,folder in [("Profiles",PROFILES_DIR),("ModLibrary",MODS_DIR)]:
+                    for item in folder.rglob("*"):
+                        if item.is_file():archive.write(item,str(Path(name)/item.relative_to(folder)))
+            messagebox.showinfo("Backup created","Saved to: "+target)
+        except Exception as exc:messagebox.showerror("Backup failed",str(exc))
+
+    def restore_backup(self):
+        raw=filedialog.askopenfilename(initialdir=str(BACKUPS_DIR),filetypes=[("ZIP backup","*.zip")])
+        if not raw:return
+        if not messagebox.askyesno("Restore backup","Replace matching CosmoStrap settings and library data?"):return
+        try:
+            self._save_pre_restore_backup()
+            allowed={"config.json","Profiles","ModLibrary"}
+            with zipfile.ZipFile(raw) as archive:
+                for info in archive.infolist():
+                    rel=Path(info.filename)
+                    if rel.is_absolute() or ".." in rel.parts or not rel.parts or rel.parts[0] not in allowed:raise ValueError("Unsafe backup path.")
+                for info in archive.infolist():
+                    rel=Path(info.filename)
+                    if info.is_dir():continue
+                    dest=APP_DIR/rel;dest.parent.mkdir(parents=True,exist_ok=True)
+                    with archive.open(info) as source,dest.open("wb") as output:shutil.copyfileobj(source,output)
+            self.config_data=load_json(CONFIG_FILE,DEFAULT_CONFIG.copy())
+            self.show_page("Backups")
+            messagebox.showinfo("Restore complete","Backup restored. A pre-restore backup was saved.")
+        except Exception as exc:messagebox.showerror("Restore failed",str(exc))
+
+    def _save_pre_restore_backup(self):
+        target=BACKUPS_DIR/("PreRestore-"+datetime.now().strftime("%Y%m%d-%H%M%S")+".zip")
+        with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as archive:
+            if CONFIG_FILE.exists():archive.write(CONFIG_FILE,"config.json")
+            for name,folder in [("Profiles",PROFILES_DIR),("ModLibrary",MODS_DIR)]:
+                for item in folder.rglob("*"):
+                    if item.is_file():archive.write(item,str(Path(name)/item.relative_to(folder)))
 
     def page_global_settings(self):
         self.hero('Global Settings', 'Set a custom FPS preference and graphics quality.')
