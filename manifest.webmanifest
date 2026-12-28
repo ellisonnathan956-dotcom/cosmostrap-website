@@ -1,0 +1,15 @@
+{
+  "id": "./app.html",
+  "name": "CosmoStrap",
+  "short_name": "CosmoStrap",
+  "description": "CosmoStrap mobile control center for Roblox setup profiles and configuration.",
+  "start_url": "./app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080711",
+  "theme_color": "#100d20",
+  "icons": [
+    {"src":"cosmostrap-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}
+  ]
+}
