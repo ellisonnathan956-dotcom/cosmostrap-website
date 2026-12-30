@@ -695,6 +695,14 @@ class CosmoStrap(tk.Tk):
             "This saves your cursor preference in CosmoStrap. Actual Roblox cursor replacement requires compatible cursor assets; this dropdown alone does not replace game files.",
             8, self.theme["muted"], wraplength=760, justify="left"
         ).pack(anchor="w", padx=16, pady=(0, 12))
+        font_panel=self.panel(self.content)
+        font_panel.pack(fill="x",pady=(0,10))
+        self.label(font_panel,"CUSTOM ROBLOX FONT",10,self.theme["muted"],True).pack(anchor="w",padx=16,pady=(10,4))
+        font_row=tk.Frame(font_panel,bg=self.theme["panel"])
+        font_row.pack(fill="x",padx=16,pady=(0,10))
+        self.button(font_row,"Font",self.import_and_apply_font,True).pack(side="left",padx=(0,6))
+        self.button(font_row,"Restore Original Font",self.restore_original_font).pack(side="left",padx=3)
+        self.label(font_panel,"Import a .TTF or .OTF file, then choose which installed Roblox font file it should replace. CosmoStrap backs up the original first. Roblox updates may overwrite this change.",8,self.theme["muted"],wraplength=760,justify="left").pack(anchor="w",padx=16,pady=(0,10))
         row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=(0,8))
         self.button(row,"Import Files",self.import_mod_files,True).pack(side="left",padx=3)
         self.button(row,"Import ZIP",self.import_mod_zip).pack(side="left",padx=3)
@@ -713,6 +721,90 @@ class CosmoStrap(tk.Tk):
         self.mod_tree.pack(fill="both",expand=True,padx=8,pady=8)
         self.refresh_mods()
         self.label(self.content,"Mods are stored in CosmoStrap's library only. Check each mod's source and compatibility before using it.",8,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=8)
+
+    def _roblox_fonts_dir(self):
+        exe=self.roblox_exe or find_roblox()
+        if not exe or not exe.exists():
+            return None
+        candidates=[exe.parent/"content"/"fonts",exe.parent/"Content"/"Fonts"]
+        return next((p for p in candidates if p.is_dir()),None)
+
+    def import_and_apply_font(self):
+        source=filedialog.askopenfilename(
+            title="Choose your custom font",
+            filetypes=[("Font files","*.ttf *.otf"),("TrueType fonts","*.ttf"),("OpenType fonts","*.otf")]
+        )
+        if not source:
+            return
+        source=Path(source)
+        if source.suffix.lower() not in (".ttf",".otf"):
+            messagebox.showerror("Unsupported font","Choose a .TTF or .OTF font file.")
+            return
+        fonts_dir=self._roblox_fonts_dir()
+        if not fonts_dir:
+            messagebox.showerror("Roblox fonts not found","CosmoStrap could not find the installed Roblox content/fonts folder. Make sure Roblox is installed and detected.")
+            return
+        targets=sorted(p.name for p in fonts_dir.iterdir() if p.is_file() and p.suffix.lower() in (".ttf",".otf"))
+        if not targets:
+            messagebox.showerror("No font files found","No replaceable .TTF or .OTF files were found in the Roblox fonts folder.")
+            return
+        target_name=simpledialog.askstring(
+            "Choose Roblox font to replace",
+            "Enter the exact filename to replace:\n\n"+"\n".join(targets[:35]),
+            initialvalue=targets[0],parent=self
+        )
+        if not target_name:
+            return
+        if target_name not in targets:
+            messagebox.showerror("Invalid target","Choose one of the exact filenames shown in the list.")
+            return
+        target=fonts_dir/target_name
+        backup_dir=BACKUPS_DIR/"RobloxFonts"
+        backup_dir.mkdir(parents=True,exist_ok=True)
+        backup=backup_dir/(target_name+".original")
+        try:
+            if not backup.exists():
+                shutil.copy2(target,backup)
+            library_dir=MODS_DIR/"Fonts"
+            library_dir.mkdir(parents=True,exist_ok=True)
+            library_copy=library_dir/source.name
+            if source.resolve()!=library_copy.resolve():
+                shutil.copy2(source,library_copy)
+            shutil.copy2(source,target)
+            self.log_activity("Apply custom font",target_name)
+            messagebox.showinfo("Font applied","Your font was copied to the selected Roblox font slot. The original is backed up in CosmoStrap Backups/RobloxFonts. Restart Roblox to check the result.")
+            self.status.set("Custom Roblox font applied.")
+            self.show_page("Mods")
+        except Exception as exc:
+            messagebox.showerror("Font import failed",str(exc))
+
+    def restore_original_font(self):
+        fonts_dir=self._roblox_fonts_dir()
+        backup_dir=BACKUPS_DIR/"RobloxFonts"
+        if not fonts_dir or not backup_dir.exists():
+            messagebox.showinfo("No font backup","CosmoStrap could not find a saved Roblox font backup.")
+            return
+        backups=list(backup_dir.glob("*.original"))
+        if not backups:
+            messagebox.showinfo("No font backup","No original Roblox font files are backed up.")
+            return
+        names=[p.name[:-len(".original")] for p in backups]
+        target_name=simpledialog.askstring("Restore Roblox font","Enter the exact filename to restore:\n\n"+"\n".join(names),initialvalue=names[0],parent=self)
+        if not target_name:
+            return
+        backup=backup_dir/(target_name+".original")
+        target=fonts_dir/target_name
+        if not backup.is_file() or not target.parent.exists():
+            messagebox.showerror("Restore failed","The selected backup or Roblox fonts folder is missing.")
+            return
+        try:
+            shutil.copy2(backup,target)
+            self.log_activity("Restore original font",target_name)
+            self.status.set("Original Roblox font restored.")
+            messagebox.showinfo("Font restored","The original Roblox font file has been restored. Restart Roblox.")
+            self.show_page("Mods")
+        except Exception as exc:
+            messagebox.showerror("Restore failed",str(exc))
 
     def create_mod_folder(self):
         name = simpledialog.askstring("Create mod folder", "Folder name (for example: Cursor Pack, UI, Textures, Audio):", parent=self)
