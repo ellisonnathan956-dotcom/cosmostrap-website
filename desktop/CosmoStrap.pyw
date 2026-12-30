@@ -502,6 +502,9 @@ class CosmoStrap(tk.Tk):
         self.label(presets, "QUICK PRESETS", 8, self.theme["muted"], True, bg=self.theme["bg"]).pack(side="left", padx=(0, 8))
         self.button(presets, "Gray Sky", lambda: self.apply_fastflag_preset("Gray Sky"), True).pack(side="left", padx=3)
         self.button(presets, "No Textures", lambda: self.apply_fastflag_preset("No Textures")).pack(side="left", padx=3)
+        self.button(presets, "Low Graphics", lambda: self.apply_fastflag_preset("Low Graphics")).pack(side="left", padx=3)
+        self.button(presets, "240 FPS Cap", lambda: self.apply_fastflag_preset("240 FPS Cap")).pack(side="left", padx=3)
+        self.button(presets, "Reset Visual Flags", lambda: self.apply_fastflag_preset("Reset Visual Flags")).pack(side="left", padx=3)
         bar = tk.Frame(self.content,bg=self.theme["bg"]); bar.pack(fill="x",pady=(0,8))
         profiles = sorted(p.stem for p in PROFILES_DIR.glob("*.json"))
         if "Default" not in profiles:
@@ -550,14 +553,28 @@ class CosmoStrap(tk.Tk):
             # Roblox exposes a lowest texture-quality override, not a guaranteed
             # switch that removes every texture from every experience.
             "No Textures": {"DFFlagTextureQualityOverrideEnabled": True, "DFIntTextureQualityOverride": 0},
+            "Low Graphics": {"DFFlagTextureQualityOverrideEnabled": True, "DFIntTextureQualityOverride": 1, "FIntDebugForceMSAASamples": 0},
+            "240 FPS Cap": {"DFIntTaskSchedulerTargetFps": 240},
+            "Reset Visual Flags": {},
         }
         values=presets.get(preset)
-        if not values:return
-        self.flags.update(values)
+        if values is None:return
+        if preset == "Reset Visual Flags":
+            visual_keys = ("FFlagDebugSkyGray", "DFFlagTextureQualityOverrideEnabled", "DFIntTextureQualityOverride", "FIntDebugForceMSAASamples")
+            for key in visual_keys:
+                self.flags.pop(key, None)
+        else:
+            self.flags.update(values)
         self.save_active_flags()
         self.show_page("FastFlags")
-        note="Gray Sky added. It only affects experiences using Roblox's default skybox." if preset=="Gray Sky" else "Lowest texture-quality flags added. Roblox may ignore them; this does not guarantee every texture disappears."
-        self.status.set(note)
+        notes = {
+            "Gray Sky": "Gray Sky added. It only affects experiences using Roblox's default skybox.",
+            "No Textures": "Lowest texture-quality override added. Roblox may ignore it and some textures can remain.",
+            "Low Graphics": "Low-graphics preset added. Roblox may ignore individual flags.",
+            "240 FPS Cap": "240 FPS target added. Actual frame rate depends on device, display, and Roblox limits.",
+            "Reset Visual Flags": "CosmoStrap's visual preset flags were removed from this profile."
+        }
+        self.status.set(notes.get(preset, "Preset saved. Roblox may ignore unsupported flags."))
 
     def save_active_flags(self):
         save_json(self.profile_path(self.config_data.get("active_profile","Default")),self.flags)
@@ -681,6 +698,8 @@ class CosmoStrap(tk.Tk):
         row=tk.Frame(self.content,bg=self.theme["bg"]); row.pack(fill="x",pady=(0,8))
         self.button(row,"Import Files",self.import_mod_files,True).pack(side="left",padx=3)
         self.button(row,"Import ZIP",self.import_mod_zip).pack(side="left",padx=3)
+        self.button(row,"Create Mod Folder",self.create_mod_folder).pack(side="left",padx=3)
+        self.button(row,"Open Categories",self.open_mod_categories).pack(side="left",padx=3)
         self.button(row,"Enable Selected",lambda:self.set_mod_enabled(True)).pack(side="left",padx=3)
         self.button(row,"Disable Selected",lambda:self.set_mod_enabled(False)).pack(side="left",padx=3)
         self.button(row,"Preview Image",self.preview_mod_image).pack(side="left",padx=3)
@@ -694,6 +713,34 @@ class CosmoStrap(tk.Tk):
         self.mod_tree.pack(fill="both",expand=True,padx=8,pady=8)
         self.refresh_mods()
         self.label(self.content,"Mods are stored in CosmoStrap's library only. Check each mod's source and compatibility before using it.",8,self.theme["muted"],bg=self.theme["bg"]).pack(anchor="w",pady=8)
+
+    def create_mod_folder(self):
+        name = simpledialog.askstring("Create mod folder", "Folder name (for example: Cursor Pack, UI, Textures, Audio):", parent=self)
+        if not name:
+            return
+        folder = MODS_DIR / safe_name(name)
+        try:
+            folder.mkdir(parents=True, exist_ok=False)
+            (folder / "README.txt").write_text(
+                "CosmoStrap mod library folder\\n\\n"
+                "Place your own compatible mod files here. This folder is an organizer only; "
+                "CosmoStrap does not inject or install files into Roblox. Check compatibility "
+                "and the source of every file before using it.\\n",
+                encoding="utf-8"
+            )
+            self.refresh_mods()
+            self.status.set(f"Created mod folder: {folder.name}")
+        except FileExistsError:
+            messagebox.showinfo("Already exists", "A folder with that name already exists.")
+        except Exception as exc:
+            messagebox.showerror("Could not create folder", str(exc))
+
+    def open_mod_categories(self):
+        categories = ["Cursor Packs", "UI Themes", "Textures", "Audio", "Animations", "Icons & Images"]
+        for name in categories:
+            (MODS_DIR / name).mkdir(exist_ok=True)
+        self.refresh_mods()
+        self.status.set("Created starter folders for cursor, UI, texture, audio, animation, and image mods. Add compatible files you own.")
 
     def save_mouse_cursor(self, _event=None):
         choice = self.mouse_cursor_var.get()
