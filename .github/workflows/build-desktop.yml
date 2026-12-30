@@ -45,15 +45,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: cosmostrap-desktop-${{ github.run_number }}
-          name: CosmoStrap Desktop 2.2.8 (Build ${{ github.run_number }})
+          name: CosmoStrap Desktop 2.2.9 (Build ${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           body: |
-            CosmoStrap Desktop 2.2.8
+            CosmoStrap Desktop 2.2.9
             - Automatic startup update checks with installer download and restart.
             - Mods tab mouse cursor preference dropdown: Cartoony White, Angular, Regular.
             - New Update History page with published desktop releases and notes.
             - Performance dashboard reports Roblox process memory and a basic network latency sample (Roblox does not expose live FPS to launchers).
             - Mod Browser for searching and opening the local mod library; custom accent colors; Activity Log; one-click reset with a pre-reset backup.
+            - Added Gray Sky, No Textures, Low Graphics, 240 FPS target, and visual reset FastFlag presets.
+            - Added starter mod library categories for cursor packs, UI themes, textures, audio, animations, and icons/images.
             - Existing Quick Join favorites, FastFlag profiles/search/import/export, theme presets, and Backup Center remain available.
           generate_release_notes: true
           make_latest: true
