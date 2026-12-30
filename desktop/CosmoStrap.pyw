@@ -123,22 +123,22 @@ class CosmoStrap(tk.Tk):
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
         tk.Label(self.sidebar, text="✦ COSMOSTRAP", bg=self.theme["panel"], fg=self.theme["fg"],
-                 font=("Segoe UI", 18, "bold")).pack(anchor="w", padx=18, pady=(24,2))
+                 font=("Segoe UI", 16, "bold")).pack(anchor="w", padx=15, pady=(15,1))
         tk.Label(self.sidebar, text="YOUR ROBLOX. YOUR ORBIT.", bg=self.theme["panel"], fg=self.theme["muted"],
-                 font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0,22))
+                 font=("Segoe UI", 7, "bold")).pack(anchor="w", padx=17, pady=(0,10))
         self.nav = {}
         for name, glyph in [("Home","⌂"),("Quick Join","↗"),("Roblox Profile","◎"),("FastFlags","⚑"),("Mods","▧"),("Mod Browser","▤"),("Backups","◫"),("Performance","▥"),("Activity Log","≡"),("Update History","↻"),("Global Settings","⚙"),("Launch","➤"),("Appearance","✧"),("Tools","⌘"),("Settings","⚙"),("About","ⓘ")]:
         # Backup Center is part of the desktop navigation.
             b = tk.Button(self.sidebar, text=f"  {glyph}   {name}", anchor="w", command=lambda n=name:self.show_page(n),
                           bg=self.theme["panel"], fg=self.theme["muted"], activebackground=self.theme["panel2"],
-                          activeforeground=self.theme["fg"], relief="flat", bd=0, padx=15, pady=12,
-                          font=("Segoe UI", 10, "bold"), cursor="hand2")
+                          activeforeground=self.theme["fg"], relief="flat", bd=0, padx=11, pady=5,
+                          font=("Segoe UI", 9, "bold"), cursor="hand2")
             b.pack(fill="x", padx=9, pady=2)
             self.nav[name] = b
-        tk.Frame(self.sidebar, bg=self.theme["panel2"], height=1).pack(fill="x", padx=15, pady=18)
+        tk.Frame(self.sidebar, bg=self.theme["panel2"], height=1).pack(fill="x", padx=12, pady=9)
         self.label(self.sidebar, "ROBLOX INSTALLATION", 8, self.theme["muted"], True, bg=self.theme["panel"]).pack(anchor="w", padx=18)
         self.install_status = self.label(self.sidebar, "● Checking...", 9, self.theme["muted"], bg=self.theme["panel"])
-        self.install_status.pack(anchor="w", padx=18, pady=8)
+        self.install_status.pack(anchor="w", padx=15, pady=5)
         self.main = tk.Frame(self.shell, bg=self.theme["bg"])
         self.main.pack(side="left", fill="both", expand=True)
         self.topbar = tk.Frame(self.main, bg=self.theme["bg"], height=58)
